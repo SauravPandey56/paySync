@@ -7,7 +7,7 @@ PaySync is a payment operations and reconciliation platform for businesses that 
 > **PaySync is not a payment gateway, payment processor, wallet or bank.** It does not collect or move customer funds. It connects to payment gateways a business already uses and helps keep payment data and internal records consistent.
 
 <p align="center">
-  <img src="apps/web/public/product/overview.png" alt="PaySync workspace overview dashboard" width="100%" />
+  <img src="screenshots/homepage.jpeg" alt="PaySync workspace overview dashboard" width="100%" />
 </p>
 
 <p align="center"><strong>Webhook reliability · Payment visibility · Financial reconciliation</strong></p>
@@ -113,7 +113,7 @@ Delivery is **at least once**, not exactly once. Merchant endpoints should store
 6. A user can inspect, annotate and resolve review items, then export the run's results.
 
 <p align="center">
-  <img src="apps/web/public/product/reconciliation.png" alt="PaySync reconciliation results" width="100%" />
+  <img src="screenshots/reconciliation-run.jpeg" alt="PaySync reconciliation results" width="100%" />
 </p>
 
 **Matching principle:** PaySync must not infer that two transactions are the same merely because their amounts match. Identifiers and other reliable references establish a match. Amounts, currency, status, refunds, fees and settlement values are then checked for differences.
@@ -160,11 +160,50 @@ The following capabilities are represented in the current source tree and applic
 - Event and delivery replay with an audit history.
 
 <p align="center">
-  <img src="apps/web/public/product/event.png" alt="PaySync event details and processing history" width="100%" />
+  <img src="screenshots/webhook-event-details.jpeg" alt="PaySync event details and processing history" width="100%" />
 </p>
 
 <p align="center">
-  <img src="apps/web/public/product/dead-letters.png" alt="PaySync dead-letter queue" width="100%" />
+  <img src="screenshots/dead-letter-queue.jpeg" alt="PaySync dead-letter queue" width="100%" />
+</p>
+
+### Product screenshots
+
+The following screenshots are taken from the PaySync product walkthrough. They show the interface and demo workspace at the time the walkthrough was captured; figures and records shown are illustrative demo data, not production customer data.
+
+<p align="center"><img src="screenshots/merchant-dashboard.jpeg" alt="Merchant dashboard overview" width="100%" /></p>
+<p align="center"><em>Merchant dashboard — event activity, delivery outcomes and reconciliation summary.</em></p>
+
+<p align="center"><img src="screenshots/payment-details.jpeg" alt="Payment detail and financial breakdown" width="100%" /></p>
+<p align="center"><em>Payment detail — amount, gateway, order reference, fees, taxes, refunds and change history.</em></p>
+
+<p align="center"><img src="screenshots/connect-gateway.jpeg" alt="Connect a payment gateway" width="100%" /></p>
+<p align="center"><em>Gateway connection — choose a provider, environment, store and credentials.</em></p>
+
+<p align="center"><img src="screenshots/admin-dashboard.jpeg" alt="PaySync platform admin dashboard" width="100%" /></p>
+<p align="center"><em>Platform administration — operational overview and items requiring attention.</em></p>
+
+<p align="center"><img src="screenshots/system-health.jpeg" alt="System health and queue status" width="100%" /></p>
+<p align="center"><em>System health — services, queues, worker status and scheduled reconciliation.</em></p>
+
+#### Mobile experience
+
+The walkthrough also includes mobile layouts at a 390 px viewport.
+
+<p align="center">
+  <img src="screenshots/mobile-homepage.jpeg" alt="PaySync mobile homepage" width="18%" />
+  <img src="screenshots/mobile-sign-in.jpeg" alt="PaySync mobile sign in" width="18%" />
+  <img src="screenshots/mobile-overview.jpeg" alt="PaySync mobile overview" width="18%" />
+  <img src="screenshots/mobile-payments.jpeg" alt="PaySync mobile payments" width="18%" />
+  <img src="screenshots/mobile-reconciliation.jpeg" alt="PaySync mobile reconciliation" width="18%" />
+</p>
+
+<p align="center">
+  <img src="screenshots/mobile-connect-gateway.jpeg" alt="PaySync mobile gateway connection" width="18%" />
+  <img src="screenshots/mobile-plan-billing.jpeg" alt="PaySync mobile plan and billing" width="18%" />
+  <img src="screenshots/mobile-admin-dashboard.jpeg" alt="PaySync mobile admin dashboard" width="18%" />
+  <img src="screenshots/mobile-admin-workspaces.jpeg" alt="PaySync mobile admin workspaces" width="18%" />
+  <img src="screenshots/mobile-system-health.jpeg" alt="PaySync mobile system health" width="18%" />
 </p>
 
 ### Payments and financial records
