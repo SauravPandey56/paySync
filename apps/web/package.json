@@ -1,0 +1,30 @@
+{
+  "name": "@paysync/web",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "next dev -p 3100",
+    "start": "next start -p 3100",
+    "build": "next build",
+    "typecheck": "next typegen && tsc --noEmit"
+  },
+  "dependencies": {
+    "@paysync/core": "workspace:*",
+    "lucide-react": "^1.96.0",
+    "next": "16.5.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "read-excel-file": "^9.3.32",
+    "recharts": "^3.11.3",
+    "swr": "^2.5.1",
+    "three": "0.188.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.3.5",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@types/three": "0.188.0",
+    "tailwindcss": "^4.3.5"
+  }
+}

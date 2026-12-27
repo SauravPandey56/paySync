@@ -1,0 +1,816 @@
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated"
+  moduleFormat = "esm"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ───────────── Identity and tenancy
+
+enum Role {
+  OWNER
+  ADMIN
+  DEVELOPER
+  VIEWER
+}
+
+enum TenantStatus {
+  ACTIVE
+  SUSPENDED
+}
+
+enum AuthTokenKind {
+  VERIFY_EMAIL
+  RESET_PASSWORD
+}
+
+model User {
+  id               String       @id @default(uuid(7)) @db.Uuid
+  email            String       @unique
+  name             String
+  passwordHash     String
+  emailVerifiedAt  DateTime?
+  disabledAt       DateTime?
+  failedLoginCount Int          @default(0)
+  lockedUntil      DateTime?
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+  sessions         Session[]
+  authTokens       AuthToken[]
+  memberships      Membership[]
+}
+
+model Session {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  userId     String   @db.Uuid
+  tokenHash  String   @unique
+  ip         String?
+  userAgent  String?
+  expiresAt  DateTime
+  lastSeenAt DateTime @default(now())
+  createdAt  DateTime @default(now())
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model AuthToken {
+  id        String        @id @default(uuid(7)) @db.Uuid
+  userId    String        @db.Uuid
+  kind      AuthTokenKind
+  tokenHash String        @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime      @default(now())
+  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, kind])
+}
+
+model Tenant {
+  id              String              @id @default(uuid(7)) @db.Uuid
+  name            String
+  status          TenantStatus        @default(ACTIVE)
+  suspendedReason String?
+  timezone        String              @default("Asia/Kolkata")
+  slackWebhookEnc String?
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
+  memberships     Membership[]
+  invitations     Invitation[]
+  stores          Store[]
+  connections     GatewayConnection[]
+  endpoints       WebhookEndpoint[]
+  apiKeys         ApiKey[]
+  subscription    Subscription?
+}
+
+model Membership {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  tenantId  String   @db.Uuid
+  userId    String   @db.Uuid
+  role      Role
+  createdAt DateTime @default(now())
+  tenant    Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, userId])
+  @@index([userId])
+}
+
+model Invitation {
+  id          String    @id @default(uuid(7)) @db.Uuid
+  tenantId    String    @db.Uuid
+  email       String
+  role        Role
+  tokenHash   String    @unique
+  invitedById String    @db.Uuid
+  expiresAt   DateTime
+  acceptedAt  DateTime?
+  createdAt   DateTime  @default(now())
+  tenant      Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, email])
+}
+
+model Store {
+  id          String              @id @default(uuid(7)) @db.Uuid
+  tenantId    String              @db.Uuid
+  name        String
+  createdAt   DateTime            @default(now())
+  tenant      Tenant              @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  connections GatewayConnection[]
+  orders      InternalOrder[]
+
+  @@unique([tenantId, name])
+}
+
+model ApiKey {
+  id          String    @id @default(uuid(7)) @db.Uuid
+  tenantId    String    @db.Uuid
+  name        String
+  prefix      String
+  keyHash     String    @unique
+  scopes      String[]
+  createdById String    @db.Uuid
+  expiresAt   DateTime?
+  lastUsedAt  DateTime?
+  revokedAt   DateTime?
+  createdAt   DateTime  @default(now())
+  tenant      Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+}
+
+// ───────────── Gateways and events
+
+enum Provider {
+  RAZORPAY
+  STRIPE
+  CASHFREE
+  PAYPAL
+  PAYU
+  PHONEPE
+  ADYEN
+}
+
+enum ConnectionMode {
+  TEST
+  LIVE
+}
+
+enum ConnectionStatus {
+  ACTIVE
+  DISABLED
+}
+
+model GatewayConnection {
+  id                     String           @id @default(uuid(7)) @db.Uuid
+  tenantId               String           @db.Uuid
+  storeId                String           @db.Uuid
+  provider               Provider
+  name                   String
+  mode                   ConnectionMode
+  status                 ConnectionStatus @default(ACTIVE)
+  ingestToken            String           @unique
+  credentialsEnc         String
+  // Kept during rotation: gateways retry old events signed with the old secret.
+  previousCredentialsEnc String?
+  previousValidUntil     DateTime?
+  lastEventAt            DateTime?
+  signatureFailures      Int              @default(0)
+  lastSignatureFailureAt DateTime?
+  lastValidatedAt        DateTime?
+  lastValidationError    String?
+  lastSyncedAt           DateTime?
+  createdAt              DateTime         @default(now())
+  updatedAt              DateTime         @updatedAt
+  tenant                 Tenant           @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  store                  Store            @relation(fields: [storeId], references: [id], onDelete: Restrict)
+  events                 WebhookEvent[]
+  payments               Payment[]
+  refunds                Refund[]
+  settlements            Settlement[]
+
+  @@unique([tenantId, name])
+}
+
+enum EventStatus {
+  RECEIVED
+  PROCESSED
+  FAILED
+}
+
+model WebhookEvent {
+  id                String            @id @default(uuid(7)) @db.Uuid
+  tenantId          String            @db.Uuid
+  connectionId      String            @db.Uuid
+  provider          Provider
+  gatewayEventId    String
+  providerEventType String
+  eventType         String
+  normalized        Json
+  headers           Json
+  rawBody           Bytes?
+  // Event-id headers are often unsigned, so identical signed bodies are also
+  // treated as duplicates. bodyIndex separates events batched in one request.
+  bodyHash          String
+  bodyIndex         Int               @default(0)
+  payloadPurgedAt   DateTime?
+  status            EventStatus       @default(RECEIVED)
+  processAttempts   Int               @default(0)
+  processError      String?
+  duplicateCount    Int               @default(0)
+  lastDuplicateAt   DateTime?
+  paymentRef        String?
+  occurredAt        DateTime
+  receivedAt        DateTime          @default(now())
+  processedAt       DateTime?
+  connection        GatewayConnection @relation(fields: [connectionId], references: [id], onDelete: Restrict)
+  deliveries        EventDelivery[]
+  replays           ReplayHistory[]
+  deadLetters       DeadLetterEvent[]
+
+  @@unique([connectionId, gatewayEventId])
+  @@unique([connectionId, bodyHash, bodyIndex])
+  @@index([tenantId, receivedAt(sort: Desc)])
+  @@index([tenantId, eventType, receivedAt(sort: Desc)])
+  @@index([tenantId, paymentRef])
+  @@index([status, receivedAt])
+}
+
+// Transactional outbox: written in the same transaction as the state it refers
+// to, then relayed to BullMQ by the worker.
+model ProcessingJob {
+  id           String    @id @default(uuid(7)) @db.Uuid
+  queue        String
+  refId        String    @db.Uuid
+  availableAt  DateTime  @default(now())
+  dispatchedAt DateTime?
+  createdAt    DateTime  @default(now())
+
+  @@index([dispatchedAt, availableAt])
+}
+
+// ───────────── Delivery
+
+model WebhookEndpoint {
+  id                  String          @id @default(uuid(7)) @db.Uuid
+  tenantId            String          @db.Uuid
+  url                 String
+  description         String          @default("")
+  eventTypes          String[]
+  secretEnc           String
+  previousSecretEnc   String?
+  previousSecretUntil DateTime?
+  active              Boolean         @default(true)
+  maxAttempts         Int             @default(8)
+  timeoutMs           Int             @default(10000)
+  consecutiveFailures Int             @default(0)
+  circuitOpenUntil    DateTime?
+  lastSuccessAt       DateTime?
+  lastFailureAt       DateTime?
+  deletedAt           DateTime?
+  createdAt           DateTime        @default(now())
+  updatedAt           DateTime        @updatedAt
+  tenant              Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  deliveries          EventDelivery[]
+
+  @@index([tenantId, deletedAt])
+}
+
+enum DeliveryStatus {
+  PENDING
+  DELIVERING
+  RETRYING
+  DELIVERED
+  DEAD
+}
+
+model EventDelivery {
+  id             String            @id @default(uuid(7)) @db.Uuid
+  tenantId       String            @db.Uuid
+  eventId        String            @db.Uuid
+  endpointId     String            @db.Uuid
+  status         DeliveryStatus    @default(PENDING)
+  attemptCount   Int               @default(0)
+  // Attempts allowed in the current cycle; a replay grants a fresh budget.
+  attemptLimit   Int
+  nextAttemptAt  DateTime?         @default(now())
+  lockedUntil    DateTime?
+  lastErrorClass String?
+  lastError      String?
+  lastStatusCode Int?
+  deliveredAt    DateTime?
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+  event          WebhookEvent      @relation(fields: [eventId], references: [id], onDelete: Restrict)
+  endpoint       WebhookEndpoint   @relation(fields: [endpointId], references: [id], onDelete: Restrict)
+  attempts       DeliveryAttempt[]
+  deadLetters    DeadLetterEvent[]
+  replays        ReplayHistory[]
+
+  @@unique([eventId, endpointId])
+  @@index([tenantId, createdAt(sort: Desc)])
+  @@index([tenantId, status])
+  @@index([status, nextAttemptAt])
+  @@index([endpointId, createdAt])
+}
+
+model DeliveryAttempt {
+  id              String        @id @default(uuid(7)) @db.Uuid
+  deliveryId      String        @db.Uuid
+  number          Int
+  statusCode      Int?
+  durationMs      Int
+  errorClass      String?
+  error           String?
+  responseSnippet String?
+  createdAt       DateTime      @default(now())
+  delivery        EventDelivery @relation(fields: [deliveryId], references: [id], onDelete: Cascade)
+
+  @@unique([deliveryId, number])
+}
+
+enum DeadLetterResolution {
+  REPLAYED
+  DISCARDED
+}
+
+model DeadLetterEvent {
+  id         String                @id @default(uuid(7)) @db.Uuid
+  tenantId   String                @db.Uuid
+  eventId    String                @db.Uuid
+  deliveryId String?               @db.Uuid
+  errorClass String
+  reason     String
+  resolution DeadLetterResolution?
+  resolvedAt DateTime?
+  createdAt  DateTime              @default(now())
+  event      WebhookEvent          @relation(fields: [eventId], references: [id], onDelete: Restrict)
+  delivery   EventDelivery?        @relation(fields: [deliveryId], references: [id], onDelete: Restrict)
+
+  @@index([tenantId, resolvedAt, createdAt(sort: Desc)])
+}
+
+model ReplayHistory {
+  id           String         @id @default(uuid(7)) @db.Uuid
+  tenantId     String         @db.Uuid
+  eventId      String         @db.Uuid
+  deliveryId   String?        @db.Uuid
+  operatorType String
+  operatorId   String         @db.Uuid
+  operatorName String
+  reason       String
+  createdAt    DateTime       @default(now())
+  event        WebhookEvent   @relation(fields: [eventId], references: [id], onDelete: Restrict)
+  delivery     EventDelivery? @relation(fields: [deliveryId], references: [id], onDelete: Restrict)
+
+  @@index([tenantId, createdAt(sort: Desc)])
+}
+
+// ───────────── Money. Every *Minor column is an integer in the ISO 4217 minor unit.
+
+enum PaymentStatus {
+  CREATED
+  AUTHORIZED
+  CAPTURED
+  FAILED
+}
+
+enum RefundStatus {
+  PENDING
+  PROCESSED
+  FAILED
+}
+
+model Payment {
+  id               String            @id @default(uuid(7)) @db.Uuid
+  tenantId         String            @db.Uuid
+  connectionId     String            @db.Uuid
+  provider         Provider
+  gatewayPaymentId String
+  gatewayOrderId   String?
+  orderRef         String?
+  status           PaymentStatus
+  amountMinor      BigInt
+  refundedMinor    BigInt            @default(0)
+  feeMinor         BigInt?
+  taxMinor         BigInt?
+  currency         String            @db.Char(3)
+  method           String?
+  statusAt         DateTime
+  occurredAt       DateTime
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+  connection       GatewayConnection @relation(fields: [connectionId], references: [id], onDelete: Restrict)
+
+  @@unique([connectionId, gatewayPaymentId])
+  @@index([tenantId, occurredAt(sort: Desc)])
+  @@index([tenantId, orderRef])
+  @@index([tenantId, gatewayOrderId])
+}
+
+model Refund {
+  id               String            @id @default(uuid(7)) @db.Uuid
+  tenantId         String            @db.Uuid
+  connectionId     String            @db.Uuid
+  provider         Provider
+  gatewayRefundId  String
+  gatewayPaymentId String?
+  status           RefundStatus
+  amountMinor      BigInt
+  currency         String            @db.Char(3)
+  statusAt         DateTime
+  occurredAt       DateTime
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+  connection       GatewayConnection @relation(fields: [connectionId], references: [id], onDelete: Restrict)
+
+  @@unique([connectionId, gatewayRefundId])
+  @@index([connectionId, gatewayPaymentId])
+  @@index([tenantId, occurredAt(sort: Desc)])
+}
+
+model Settlement {
+  id                  String            @id @default(uuid(7)) @db.Uuid
+  tenantId            String            @db.Uuid
+  connectionId        String            @db.Uuid
+  provider            Provider
+  gatewaySettlementId String
+  currency            String            @db.Char(3)
+  // What the gateway says it paid out; null until reported.
+  reportedNetMinor    BigInt?
+  utr                 String?
+  settledAt           DateTime?
+  createdAt           DateTime          @default(now())
+  updatedAt           DateTime          @updatedAt
+  connection          GatewayConnection @relation(fields: [connectionId], references: [id], onDelete: Restrict)
+  items               SettlementItem[]
+
+  @@unique([connectionId, gatewaySettlementId])
+  @@index([tenantId, settledAt(sort: Desc)])
+}
+
+enum SettlementItemKind {
+  PAYMENT
+  REFUND
+  ADJUSTMENT
+  CHARGEBACK
+}
+
+// amountMinor is signed: credits positive, debits negative. net = amount - fee - tax.
+model SettlementItem {
+  id               String             @id @default(uuid(7)) @db.Uuid
+  settlementId     String             @db.Uuid
+  kind             SettlementItemKind
+  gatewayRef       String
+  gatewayPaymentId String?
+  amountMinor      BigInt
+  feeMinor         BigInt             @default(0)
+  taxMinor         BigInt             @default(0)
+  netMinor         BigInt
+  createdAt        DateTime           @default(now())
+  settlement       Settlement         @relation(fields: [settlementId], references: [id], onDelete: Restrict)
+
+  @@unique([settlementId, kind, gatewayRef])
+  @@index([gatewayPaymentId])
+}
+
+enum OrderStatus {
+  PENDING
+  PAID
+  CANCELLED
+}
+
+model InternalOrder {
+  id            String      @id @default(uuid(7)) @db.Uuid
+  tenantId      String      @db.Uuid
+  storeId       String      @db.Uuid
+  orderRef      String
+  paymentRef    String?
+  status        OrderStatus
+  amountMinor   BigInt
+  refundedMinor BigInt      @default(0)
+  currency      String      @db.Char(3)
+  occurredAt    DateTime
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+  store         Store       @relation(fields: [storeId], references: [id], onDelete: Restrict)
+
+  @@unique([storeId, orderRef])
+  @@index([tenantId, occurredAt])
+  @@index([tenantId, paymentRef])
+}
+
+enum ImportKind {
+  ORDERS
+  PAYMENTS
+  REFUNDS
+  SETTLEMENTS
+}
+
+model ImportBatch {
+  id             String     @id @default(uuid(7)) @db.Uuid
+  tenantId       String     @db.Uuid
+  kind           ImportKind
+  targetId       String     @db.Uuid
+  filename       String
+  sha256         String
+  content        Bytes
+  mapping        Json?
+  rowCount       Int
+  createdCount   Int
+  updatedCount   Int
+  unchangedCount Int
+  createdById    String     @db.Uuid
+  createdAt      DateTime   @default(now())
+
+  @@unique([tenantId, kind, targetId, sha256])
+  @@index([tenantId, createdAt(sort: Desc)])
+}
+
+// Append-only: a trigger in the migration rejects UPDATE and DELETE.
+model FinancialRecord {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  tenantId   String   @db.Uuid
+  entityType String
+  entityId   String   @db.Uuid
+  sourceType String
+  sourceId   String   @db.Uuid
+  before     Json?
+  after      Json
+  createdAt  DateTime @default(now())
+
+  @@index([tenantId, entityType, entityId, createdAt])
+}
+
+enum RunStatus {
+  QUEUED
+  RUNNING
+  COMPLETED
+  FAILED
+  CANCELED
+}
+
+enum ScheduleFrequency {
+  DAILY
+  WEEKLY
+  MONTHLY
+}
+
+model ReconciliationSchedule {
+  id                String              @id @default(uuid(7)) @db.Uuid
+  tenantId          String              @db.Uuid
+  connectionId      String?             @db.Uuid
+  storeId           String?             @db.Uuid
+  frequency         ScheduleFrequency
+  // On the workspace's clock, as HH:MM.
+  timeOfDay         String              @db.Char(5)
+  // 1 is Monday. Set for WEEKLY only.
+  weekday           Int?
+  // 1 to 28. Set for MONTHLY only.
+  dayOfMonth        Int?
+  lookbackDays      Int
+  settlementLagDays Int
+  active            Boolean             @default(true)
+  nextRunAt         DateTime
+  createdById       String              @db.Uuid
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
+  runs              ReconciliationRun[]
+
+  @@index([tenantId])
+  @@index([active, nextRunAt])
+}
+
+model ReconciliationRun {
+  id                String                  @id @default(uuid(7)) @db.Uuid
+  tenantId          String                  @db.Uuid
+  connectionId      String?                 @db.Uuid
+  storeId           String?                 @db.Uuid
+  periodStart       DateTime
+  periodEnd         DateTime
+  timezone          String
+  settlementLagDays Int
+  status            RunStatus               @default(QUEUED)
+  error             String?
+  summary           Json?
+  createdById       String                  @db.Uuid
+  startedAt         DateTime?
+  completedAt       DateTime?
+  createdAt         DateTime                @default(now())
+  scheduleId        String?                 @db.Uuid
+  // The occurrence this run belongs to. Null when someone started it by hand.
+  scheduledFor      DateTime?
+  items             ReconciliationItem[]
+  schedule          ReconciliationSchedule? @relation(fields: [scheduleId], references: [id], onDelete: SetNull)
+
+  @@unique([scheduleId, scheduledFor])
+  @@index([tenantId, createdAt(sort: Desc)])
+}
+
+enum ReconciliationStatus {
+  MATCHED
+  MISSING_INTERNAL_RECORD
+  MISSING_GATEWAY_RECORD
+  AMOUNT_MISMATCH
+  CURRENCY_MISMATCH
+  STATUS_MISMATCH
+  REFUND_MISMATCH
+  FEE_MISMATCH
+  SETTLEMENT_MISMATCH
+  DUPLICATE_RECORD
+}
+
+enum ReviewState {
+  OPEN
+  UNDER_REVIEW
+  RESOLVED
+}
+
+model ReconciliationItem {
+  id               String               @id @default(uuid(7)) @db.Uuid
+  runId            String               @db.Uuid
+  tenantId         String               @db.Uuid
+  status           ReconciliationStatus
+  review           ReviewState          @default(OPEN)
+  reviewNote       String?
+  reviewedById     String?              @db.Uuid
+  reviewedAt       DateTime?
+  orderRef         String?
+  gatewayPaymentId String?
+  settlementRef    String?
+  currency         String?
+  expectedMinor    BigInt?
+  actualMinor      BigInt?
+  matchedBy        String?
+  explanation      String
+  createdAt        DateTime             @default(now())
+  run              ReconciliationRun    @relation(fields: [runId], references: [id], onDelete: Cascade)
+
+  @@index([runId, status])
+  @@index([tenantId, review])
+}
+
+// ───────────── Billing
+
+enum SubscriptionStatus {
+  ACTIVE
+  PAST_DUE
+  CANCELED
+}
+
+enum BillingProvider {
+  STRIPE
+  RAZORPAY
+}
+
+model Subscription {
+  id                     String             @id @default(uuid(7)) @db.Uuid
+  tenantId               String             @unique @db.Uuid
+  plan                   String             @default("free")
+  status                 SubscriptionStatus @default(ACTIVE)
+  provider               BillingProvider?
+  providerCustomerId     String?
+  providerSubscriptionId String?            @unique
+  currentPeriodEnd       DateTime?
+  cancelAtPeriodEnd      Boolean            @default(false)
+  pastDueSince           DateTime?
+  providerUpdatedAt      DateTime?
+  createdAt              DateTime           @default(now())
+  updatedAt              DateTime           @updatedAt
+  tenant                 Tenant             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+}
+
+model UsageCounter {
+  tenantId String @db.Uuid
+  period   String @db.Char(7)
+  events   Int    @default(0)
+
+  @@id([tenantId, period])
+}
+
+model Invoice {
+  id                String          @id @default(uuid(7)) @db.Uuid
+  tenantId          String          @db.Uuid
+  provider          BillingProvider
+  providerInvoiceId String
+  amountMinor       BigInt
+  currency          String          @db.Char(3)
+  status            String
+  hostedUrl         String?
+  issuedAt          DateTime
+  createdAt         DateTime        @default(now())
+
+  @@unique([provider, providerInvoiceId])
+  @@index([tenantId, issuedAt(sort: Desc)])
+}
+
+model BillingEvent {
+  id              String          @id @default(uuid(7)) @db.Uuid
+  provider        BillingProvider
+  providerEventId String
+  type            String
+  createdAt       DateTime        @default(now())
+
+  @@unique([provider, providerEventId])
+}
+
+// ───────────── Notifications and audit
+
+model Notification {
+  id         String    @id @default(uuid(7)) @db.Uuid
+  tenantId   String    @db.Uuid
+  type       String
+  title      String
+  body       String
+  link       String?
+  // One row per incident: repeats bump `count` instead of alerting again.
+  dedupeKey  String
+  count      Int       @default(1)
+  readAt     DateTime?
+  sentAt     DateTime?
+  createdAt  DateTime  @default(now())
+  lastSeenAt DateTime  @default(now())
+
+  @@unique([tenantId, dedupeKey])
+  @@index([tenantId, lastSeenAt(sort: Desc)])
+}
+
+model NotificationPreference {
+  tenantId String  @db.Uuid
+  type     String
+  email    Boolean
+  slack    Boolean
+  inApp    Boolean
+
+  @@id([tenantId, type])
+}
+
+// Append-only: a trigger in the migration rejects UPDATE and DELETE.
+model AuditLog {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  tenantId   String?  @db.Uuid
+  actorType  String
+  actorId    String?  @db.Uuid
+  actorName  String
+  action     String
+  targetType String?
+  targetId   String?
+  metadata   Json     @default("{}")
+  ip         String?
+  createdAt  DateTime @default(now())
+
+  @@index([tenantId, createdAt(sort: Desc)])
+  @@index([actorType, createdAt(sort: Desc)])
+}
+
+// ───────────── Platform administration
+
+enum AdminRole {
+  SUPERADMIN
+  OPERATOR
+  AUDITOR
+}
+
+model AdminUser {
+  id               String         @id @default(uuid(7)) @db.Uuid
+  username         String         @unique
+  passwordHash     String
+  role             AdminRole
+  totpSecretEnc    String
+  // Last accepted TOTP step, so a code cannot be used twice.
+  totpLastStep     BigInt         @default(0)
+  recoveryHashes   String[]
+  failedLoginCount Int            @default(0)
+  lockedUntil      DateTime?
+  disabledAt       DateTime?
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+  sessions         AdminSession[]
+}
+
+model AdminSession {
+  id         String    @id @default(uuid(7)) @db.Uuid
+  adminId    String    @db.Uuid
+  tokenHash  String    @unique
+  ip         String?
+  userAgent  String?
+  expiresAt  DateTime
+  lastSeenAt DateTime  @default(now())
+  createdAt  DateTime  @default(now())
+  admin      AdminUser @relation(fields: [adminId], references: [id], onDelete: Cascade)
+
+  @@index([adminId])
+}
+
+model PlatformSetting {
+  key       String   @id
+  value     Json
+  updatedAt DateTime @updatedAt
+}

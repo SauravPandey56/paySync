@@ -1,0 +1,269 @@
+/* Hallmark · shape: ledger · genre: modern-minimal · theme: custom · job: sign up · idea: "two records of the same money that must agree" · vibe: "an audited ledger: deep forest, warm ivory, one line of champagne"
+ * palette: forest #0e3024, ivory #f5f4ef, champagne #cdb27c · display: Source Serif 4 · body: IBM Plex Sans · ids: IBM Plex Mono · hero: the 3D ledger desk on forest · nav: wordmark, five links, one action · footer: forest, opened by a double rule · imagery: the product · signature: the accountant's double rule, drawn only under figures that balance
+ * waive: 80 and 44c, the 3D desk is the product's own signature and stays; 58, the plans are one comparison table; 73, that table head is for screen readers only; 26b, pressed states are nested in the utilities
+ * axes: light/serif/champagne · posture: headline beside the 3D desk · contrast: pass · fold: pass · v2.0.0 */
+/* Hallmark · pre-emit critique: P4 H4 E4 S5 R4 V4 · weakest: E, many sections were requested; each uses its own composition instead of a repeated card grid */
+@import "tailwindcss";
+
+/* 1. Primitives. The only place with literal colours. Documented in docs/design-system.md. */
+:root {
+  --forest-900: #0b261c;
+  --forest-800: #0e3024;
+  --forest-700: #1a4534;
+  --forest-600: #2a5c48;
+  --forest-100: #dbe5de;
+  --ivory: #f5f4ef;
+  --ivory-white: #fdfdfb;
+  --ivory-shade: #eae9e1;
+  --champagne: #cdb27c;
+  --champagne-light: #dcc596;
+  --champagne-soft: #f3ecdb;
+  --bronze: #765b22;
+  --charcoal: #12241c;
+  --slate-700: #3a4a42;
+  --slate-600: #566159;
+  --slate-400: #79857d;
+  --slate-200: #dadcd3;
+  --mist: #b7c4bc;
+}
+
+/* 2. Meaning. Components use these names, never a primitive. */
+:root {
+  --paper: var(--ivory);
+  --paper-2: var(--ivory-shade);
+  --sheet: var(--ivory-white);
+  --ink: var(--charcoal);
+  --ink-2: var(--slate-700);
+  --muted: var(--slate-600);
+  --rule: var(--slate-200);
+  --rule-strong: var(--slate-400);
+  --brand: var(--forest-800);
+  --brand-hover: var(--forest-700);
+  --brand-soft: var(--forest-100);
+  /* Forest surfaces and what is written on them. */
+  --deep: var(--forest-800);
+  --deep-2: var(--forest-700);
+  --deep-3: var(--forest-900);
+  --on-deep: var(--ivory);
+  --on-deep-2: var(--mist);
+  --rule-deep: --alpha(var(--ivory) / 16%);
+  /* Champagne: the sign-up button, what is selected, the mark. On a light surface text uses its bronze. */
+  --signal: var(--champagne);
+  --signal-hover: var(--champagne-light);
+  --signal-ink: var(--forest-900);
+  --signal-text: var(--bronze);
+  --signal-soft: var(--champagne-soft);
+  /* States. Always next to a word or an icon, never colour alone. */
+  --ok: #1c6b43;
+  --ok-soft: #e2efe6;
+  --warn: #8a4b08;
+  --warn-soft: #fbeedc;
+  --bad: #a4301f;
+  --bad-soft: #fae9e5;
+  --info: #2a5478;
+  --info-soft: #e5edf4;
+  /* Charts. Chosen with a validator, so they stay apart for colour-blind readers. */
+  --chart-1: #0c6944;
+  --chart-2: #cb6443;
+  --chart-3: #32669a;
+  --selection: --alpha(var(--champagne) / 45%);
+  --scrim: --alpha(var(--forest-900) / 58%);
+
+  /* 3. Components. */
+  --action: var(--brand);
+  --action-hover: var(--brand-hover);
+  --action-ink: var(--sheet);
+  --focus: var(--brand);
+}
+
+@theme inline {
+  --color-*: initial;
+  --color-transparent: transparent;
+  --color-current: currentColor;
+  --color-paper: var(--paper);
+  --color-paper-2: var(--paper-2);
+  --color-sheet: var(--sheet);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-muted: var(--muted);
+  --color-rule: var(--rule);
+  --color-rule-strong: var(--rule-strong);
+  --color-brand: var(--brand);
+  --color-brand-hover: var(--brand-hover);
+  --color-brand-soft: var(--brand-soft);
+  --color-deep: var(--deep);
+  --color-deep-2: var(--deep-2);
+  --color-deep-3: var(--deep-3);
+  --color-on-deep: var(--on-deep);
+  --color-on-deep-2: var(--on-deep-2);
+  --color-rule-deep: var(--rule-deep);
+  --color-signal: var(--signal);
+  --color-signal-ink: var(--signal-ink);
+  --color-signal-text: var(--signal-text);
+  --color-signal-soft: var(--signal-soft);
+  --color-ok: var(--ok);
+  --color-ok-soft: var(--ok-soft);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
+  --color-bad: var(--bad);
+  --color-bad-soft: var(--bad-soft);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
+  --font-display: var(--font-serif4), Georgia, "Times New Roman", serif;
+  --font-sans: var(--font-plex), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-plex-mono), ui-monospace, "Cascadia Code", Menlo, monospace;
+  --radius-tag: 4px;
+  --radius-control: 6px;
+  --radius-card: 8px;
+  --radius-panel: 12px;
+  /* Two small sizes. With 14, 18, 24, 30, 36 and 48 above them they are the whole scale, next to the hero's headline. */
+  --text-caption: 13px;
+  --text-body: 15px;
+  --animate-settle: settle 1100ms var(--ease-settle);
+  --animate-appear: appear 260ms var(--ease-settle);
+  --animate-stream: stream 3.4s linear infinite;
+  --animate-travel: travel 1300ms cubic-bezier(0.45, 0, 0.55, 1) both;
+  --ease-settle: cubic-bezier(0.16, 1, 0.3, 1);
+  /* Only what floats has a shadow: menus, dialogs and toasts, then the sheets of the simulator and the product pictures. */
+  --shadow-float: 0 0 0 1px --alpha(var(--forest-900) / 6%), 0 2px 4px --alpha(var(--forest-900) / 8%), 0 16px 32px -8px --alpha(var(--forest-900) / 20%);
+  --shadow-stage: 0 1px 2px --alpha(var(--forest-900) / 14%), 0 28px 56px -24px --alpha(var(--forest-900) / 50%);
+}
+
+@layer base {
+  html, body { overflow-x: clip; }
+  html { scroll-padding-top: 88px; }
+  body { background: var(--paper); color: var(--ink); font-family: var(--font-sans); font-size: 15px; line-height: 1.55; -webkit-font-smoothing: antialiased; }
+  h1, h2, h3 { overflow-wrap: break-word; min-width: 0; text-wrap: balance; }
+  p { text-wrap: pretty; }
+  button, [role="button"], summary, select { cursor: pointer; }
+  button:disabled { cursor: not-allowed; }
+  :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+  .on-deep { --focus: var(--signal); }
+  .on-deep .bg-sheet { --focus: var(--brand); }
+  ::selection { background: var(--selection); }
+  dialog { margin: auto; }
+  dialog::backdrop { background: var(--scrim); }
+}
+
+@utility wrap { width: 100%; max-width: 1240px; margin-inline: auto; padding-inline: clamp(16px, 4vw, 40px); }
+/* The serif, for headlines and page titles. Never for labels, buttons or money. */
+@utility display { font-family: var(--font-display); font-weight: 500; letter-spacing: -0.018em; }
+@utility num { font-variant-numeric: tabular-nums; }
+/* A screen reader joins texts that only the layout keeps apart. This puts a comma without any size before the second one.
+   It has to stay inline: taken out of the line, or as an item of a flex box, it is read as a line of its own. */
+@utility apart { &::before { content: ", "; font-size: 0; line-height: 0; letter-spacing: 0; } }
+@utility press { transition: background-color 140ms var(--ease-settle), border-color 140ms var(--ease-settle), color 140ms var(--ease-settle); &:active:not(:disabled) { translate: 0 1px; } }
+/* A closed total: the accountant's double rule. Only under figures that agree. */
+@utility closed { border-bottom: 3px double var(--signal-text); .on-deep & { border-bottom-color: var(--signal); } .on-deep .bg-sheet & { border-bottom-color: var(--signal-text); } }
+
+@utility cta {
+  color: var(--signal-ink); background-color: var(--signal);
+  transition: background-color 160ms var(--ease-settle);
+  &:hover { background-color: var(--signal-hover); }
+  &:active { background-color: var(--signal); translate: 0 1px; }
+}
+@utility ghost {
+  color: var(--on-deep); border: 1px solid --alpha(var(--ivory) / 42%);
+  transition: background-color 160ms var(--ease-settle), border-color 160ms var(--ease-settle);
+  &:hover { border-color: var(--on-deep); background-color: --alpha(var(--ivory) / 8%); }
+  &:active { background-color: --alpha(var(--ivory) / 14%); translate: 0 1px; }
+}
+/* A line of a ledger. */
+@utility line {
+  border: 0 solid var(--rule); border-top-width: 1px; transition: background-color 140ms var(--ease-settle);
+  .on-deep & { border-color: var(--rule-deep); }
+}
+/* One of several to pick from: a line of the ledger, marked in its margin when chosen. */
+@utility choice {
+  position: relative; text-align: left; color: var(--ink-2); border-top: 1px solid var(--rule);
+  transition: background-color 160ms var(--ease-settle), color 160ms var(--ease-settle);
+  &::before { content: ""; position: absolute; inset: -1px auto -1px 0; width: 3px; background: var(--brand); transform: scaleY(0); transition: transform 260ms var(--ease-settle); }
+  &:last-child { border-bottom: 1px solid var(--rule); }
+  &:hover { color: var(--ink); background-color: --alpha(var(--forest-800) / 4%); }
+  &[aria-selected="true"] { color: var(--ink); background-color: var(--sheet); &::before { transform: none; } }
+}
+/* The same in a row: the chosen one is underlined. */
+@utility choice-row {
+  position: relative; color: var(--ink-2); transition: color 160ms var(--ease-settle);
+  &::after { content: ""; position: absolute; inset: auto 0 -1px; height: 3px; background: var(--brand); transform: scaleX(0); transition: transform 260ms var(--ease-settle); }
+  &:hover { color: var(--ink); }
+  &[aria-selected="true"] { color: var(--ink); &::after { transform: none; } }
+}
+/* A name that can be pressed. Its button is taller than it looks, for fingers. */
+@utility chip {
+  display: inline-flex; align-items: center; height: 26px; padding-inline: 8px; border-radius: var(--radius-tag); border: 1px solid --alpha(var(--ivory) / 34%); background-color: var(--deep-3); color: var(--on-deep);
+  transition: background-color 160ms var(--ease-settle), border-color 160ms var(--ease-settle), color 160ms var(--ease-settle);
+  button:hover > & { border-color: var(--signal); }
+  button[aria-expanded="true"] > & { color: var(--signal-ink); border-color: var(--signal); background-color: var(--signal); }
+}
+/* A rule that draws itself under links on hover. */
+@utility path {
+  position: relative;
+  &::after { content: ""; position: absolute; inset-inline: var(--path-inset, 0px); bottom: var(--path-bottom, 0px); height: 1px; pointer-events: none; background: var(--signal); transform: scaleX(0); transform-origin: right; transition: transform 320ms var(--ease-settle); }
+  &:hover::after, &:focus-visible::after, &[data-done="true"]::after { transform: none; transform-origin: left; }
+}
+
+/* The admin console. Hallmark · shape: app screen · genre: modern-minimal · signature: the three lines of the mark, filled by what was processed, delivered and matched · waive: 26b, the console's buttons take every state from the shared Button */
+/* The bar slides inside its track, so nothing but a transform moves. */
+.meter { display: block; height: 8px; overflow: clip; background: --alpha(var(--ivory) / 14%); }
+.meter > span { display: block; height: 100%; transition: transform 700ms var(--ease-settle); @starting-style { transform: translateX(-100%) !important; } }
+.drawer { transform: translateX(-100%); transition: transform 260ms var(--ease-settle), overlay 260ms allow-discrete, display 260ms allow-discrete; &[open] { transform: none; @starting-style { transform: translateX(-100%); } } }
+/* Beside the sidebar a small laptop has little room, so columns sit closer. */
+@media (40rem <= width < 80rem) { .console [role="region"] > table :is(th, td) { &:not(:first-child) { padding-left: 8px; } &:not(:last-child) { padding-right: 8px; } } }
+/* With many filters the search keeps a usable width and the rest wrap under it. */
+.console [role="search"] > form { min-width: min(100%, 20rem); }
+/* On a phone each table row becomes a block: the first cell names it, the rest carry their column's name. */
+@media (width < 40rem) {
+  .app [role="region"] > table {
+    &, tbody, tr, td { display: block; }
+    thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    tr { padding: 12px 20px; }
+    td { position: relative; overflow-wrap: anywhere; min-height: 28px; padding: 4px 0 4px 8.5rem; text-align: left; }
+    td::before { content: attr(data-label); position: absolute; left: 0; top: 4px; width: 8rem; color: var(--muted); font-size: 13px; }
+    td:first-child { padding-left: 0; font-size: 15px; &::before { content: none; } }
+    td:empty { display: none; }
+    td .whitespace-nowrap { white-space: normal; }
+  }
+}
+@media (pointer: coarse) {
+  .app :is(button, select, summary, input:not([type="checkbox"]), nav a, a.press) { min-height: 44px; }
+  .app [role="region"] td:first-child a { display: inline-flex; min-height: 44px; align-items: center; }
+}
+
+/* The hero arrives line by line, then its copy. */
+.hero-line { display: block; overflow-y: clip; padding-block: 0.08em 0.22em; margin-block: -0.08em -0.22em; }
+.hero-line > span { display: block; animation: line-up 1000ms var(--ease-settle) backwards; }
+.hero-line + .hero-line > span { animation-delay: 110ms; }
+.hero-rise { animation: rise 900ms var(--ease-settle) 300ms backwards; }
+.hero-rise + .hero-rise { animation-delay: 400ms; }
+
+/* The footer opens with the double rule. */
+.seam { height: 5px; border-block: 1px solid var(--signal); }
+
+/* Scroll effects are extra: without scroll timelines, or with less motion, everything just stands still. */
+@media (prefers-reduced-motion: no-preference) {
+  .page { animation: appear 260ms var(--ease-settle); }
+  @supports (animation-timeline: view()) {
+    .reveal { animation: rise linear both; animation-timeline: view(); animation-range: entry 0% entry 70%; }
+  }
+}
+@keyframes line-up { from { transform: translateY(125%); } }
+@keyframes rise { from { opacity: 0; transform: translateY(16px); } }
+@keyframes travel { from { stroke-dasharray: 8 100; stroke-dashoffset: 8; } to { stroke-dasharray: 8 100; stroke-dashoffset: -100; } }
+@keyframes stream { to { stroke-dashoffset: -100; } }
+@keyframes settle { from { background-color: var(--signal-soft); } }
+@keyframes appear { from { opacity: 0; transform: translateY(4px); } }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+}
+
+/* Windows high contrast drops our backgrounds, so buttons get an edge and the chosen item the system's own highlight. */
+@media (forced-colors: active) {
+  /* Chart labels are drawn, so the system does not recolour them. */
+  :root { --muted: CanvasText; }
+  /* An icon with a colour of its own would keep it, whatever the background becomes. */
+  .lucide { color: inherit; }
+  .cta, .press.inline-flex { border: 1px solid ButtonBorder; }
+  :is([role="tab"][aria-selected="true"], nav a[aria-current="page"], button[aria-pressed="true"], label:has(> .sr-only:checked)) { &, & * { forced-color-adjust: none; background: Highlight; color: HighlightText; outline-color: CanvasText; } }
+}

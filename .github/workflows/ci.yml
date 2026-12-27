@@ -1,0 +1,56 @@
+name: CI
+on:
+  push: { branches: [main] }
+  pull_request:
+permissions: { contents: read }
+concurrency: { group: "ci-${{ github.ref }}", cancel-in-progress: true }
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm lint
+      - run: pnpm test
+      - run: pnpm audit --audit-level high
+
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy: { fail-fast: false, matrix: { suite: [integration, e2e] } }
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env: { POSTGRES_USER: paysync, POSTGRES_PASSWORD: paysync_dev, POSTGRES_DB: paysync }
+        ports: ["5455:5432"]
+        options: --health-cmd "pg_isready -U paysync" --health-interval 3s --health-retries 20
+      redis:
+        image: redis:7
+        ports: ["6395:6379"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - if: matrix.suite == 'integration'
+        run: pnpm --filter "./packages/*" build && pnpm test:integration
+      - if: matrix.suite == 'e2e'
+        run: pnpm exec playwright install --with-deps chromium && pnpm test:e2e
+      - if: failure() && matrix.suite == 'e2e'
+        uses: actions/upload-artifact@v4
+        with: { name: playwright, path: test-results, retention-days: 7 }
+
+  images:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy: { matrix: { target: [api, worker, web, migrate, backup] } }
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build --target ${{ matrix.target }} .

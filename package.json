@@ -1,0 +1,43 @@
+{
+  "name": "paysync",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.29.0",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "dev": "pnpm --filter \"./packages/*\" build && pnpm --filter \"./apps/*\" --parallel dev",
+    "build": "pnpm -r build",
+    "typecheck": "pnpm --filter \"./packages/*\" build && pnpm --filter \"./apps/*\" --parallel typecheck",
+    "lint": "eslint .",
+    "test": "vitest run --project unit",
+    "test:integration": "vitest run --project integration",
+    "test:sandbox": "node --env-file-if-exists=.env.sandbox node_modules/vitest/vitest.mjs run --project sandbox",
+    "test:e2e": "pnpm build && playwright test",
+    "test:load": "tsx tests/load/run.ts",
+    "db:migrate": "pnpm --filter @paysync/database migrate:dev",
+    "db:deploy": "pnpm --filter @paysync/database migrate:deploy",
+    "admin:create": "pnpm --filter @paysync/api admin:create",
+    "secrets:reseal": "pnpm --filter @paysync/api secrets:reseal",
+    "secrets:wrap-key": "pnpm --filter @paysync/api secrets:wrap-key",
+    "demo": "tsx --env-file=.env scripts/demo.ts"
+  },
+  "devDependencies": {
+    "@paysync/core": "workspace:*",
+    "@paysync/database": "workspace:*",
+    "@playwright/test": "^1.66.1",
+    "@types/node": "^26.6.12",
+    "@types/pg": "^8.23.1",
+    "axe-core": "^4.14.1",
+    "eslint": "^10.17.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "ioredis": "^6.2.0",
+    "otpauth": "^9.6.0",
+    "pg": "^8.23.1",
+    "tsx": "^4.23.16",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.77.0",
+    "vitest": "^4.1.12"
+  }
+}

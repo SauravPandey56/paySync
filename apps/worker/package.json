@@ -1,0 +1,19 @@
+{
+  "name": "@paysync/worker",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch --conditions=development --env-file=../../.env src/main.ts",
+    "start": "node dist/main.js",
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@paysync/core": "workspace:*",
+    "@paysync/database": "workspace:*",
+    "@sentry/node": "^11.29.0",
+    "bullmq": "^6.9.1",
+    "ioredis": "^6.2.0"
+  }
+}

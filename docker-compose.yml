@@ -1,0 +1,31 @@
+# Local infrastructure. The full stack is in docker-compose.prod.yml.
+name: paysync
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: paysync
+      POSTGRES_PASSWORD: paysync_dev
+      POSTGRES_DB: paysync
+    ports: ["127.0.0.1:5455:5432"]
+    volumes: ["pgdata:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U paysync"]
+      interval: 3s
+      retries: 20
+  redis:
+    image: redis:7
+    # BullMQ requires noeviction; AOF keeps scheduled retries across restarts.
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory-policy", "noeviction"]
+    ports: ["127.0.0.1:6395:6379"]
+    volumes: ["redisdata:/data"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      retries: 20
+  mailpit:
+    image: axllent/mailpit:latest
+    ports: ["127.0.0.1:1035:1025", "127.0.0.1:8035:8025"]
+volumes:
+  pgdata:
+  redisdata:

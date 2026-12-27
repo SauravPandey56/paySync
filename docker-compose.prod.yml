@@ -1,0 +1,163 @@
+# The full stack on one server. Settings come from .env.production: see docs/deployment.md.
+name: paysync-prod
+
+x-app: &app
+  restart: unless-stopped
+  read_only: true
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  stop_grace_period: 50s
+  logging: &logging
+    options: { max-size: "20m", max-file: "5" }
+
+# Each process is given only the settings it reads. A name without a value is taken from
+# .env.production, and stays unset in the container when it is not there.
+x-shared-settings: &shared
+  NODE_ENV: production
+  LOG_LEVEL:
+  DATABASE_URL:
+  DATABASE_POOL_SIZE:
+  REDIS_URL:
+  QUEUE_PREFIX:
+  APP_URL:
+  ENCRYPTION_KEY:
+  ENCRYPTION_KEYS_PREVIOUS:
+  SMTP_URL:
+  EMAIL_FROM:
+  SENTRY_DSN:
+  KMS_PROVIDER:
+  KMS_KEY_ID:
+  AWS_REGION:
+  # Leave these two unset where the server has an IAM role.
+  AWS_ACCESS_KEY_ID:
+  AWS_SECRET_ACCESS_KEY:
+  VAULT_ADDR:
+  VAULT_TOKEN:
+
+services:
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    security_opt: ["no-new-privileges:true"]
+    ports: ["${HTTP_PORT:-80}:80", "${HTTPS_PORT:-443}:443"]
+    environment:
+      APP_DOMAIN: ${APP_DOMAIN:?set APP_DOMAIN}
+      HOOKS_DOMAIN: ${HOOKS_DOMAIN:?set HOOKS_DOMAIN}
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-127.0.0.1/32}
+    volumes: ["./deploy/Caddyfile:/etc/caddy/Caddyfile:ro", "caddy:/data"]
+    networks: [edge]
+    depends_on: { api: { condition: service_healthy }, web: { condition: service_healthy } }
+    logging: *logging
+
+  web:
+    <<: *app
+    image: paysync-web:${VERSION:-latest}
+    build: { context: ., target: web }
+    # Only what the pages need. The web container never holds the database or encryption settings.
+    environment:
+      API_ORIGIN: http://api:4100
+      ADMIN_PANEL_PATH: ${ADMIN_PANEL_PATH:?set ADMIN_PANEL_PATH}
+      PRICE_LABEL_STARTER: ${PRICE_LABEL_STARTER:-}
+      PRICE_LABEL_GROWTH: ${PRICE_LABEL_GROWTH:-}
+      PRICE_LABEL_BUSINESS: ${PRICE_LABEL_BUSINESS:-}
+    networks: [edge]
+    mem_limit: 512m
+
+  api:
+    <<: *app
+    image: paysync-api:${VERSION:-latest}
+    build: { context: ., target: api }
+    environment:
+      <<: *shared
+      INGEST_URL:
+      PORT: 4100
+      TRUST_PROXY_HOPS:
+      PASSWORD_PEPPER:
+      PASSWORD_PEPPERS_PREVIOUS:
+      ADMIN_PANEL_PATH:
+      STRIPE_BILLING_SECRET_KEY:
+      STRIPE_BILLING_WEBHOOK_SECRET:
+      STRIPE_PRICE_STARTER:
+      STRIPE_PRICE_GROWTH:
+      STRIPE_PRICE_BUSINESS:
+      RAZORPAY_BILLING_KEY_ID:
+      RAZORPAY_BILLING_KEY_SECRET:
+      RAZORPAY_BILLING_WEBHOOK_SECRET:
+      RAZORPAY_PLAN_STARTER:
+      RAZORPAY_PLAN_GROWTH:
+      RAZORPAY_PLAN_BUSINESS:
+    networks: [edge, data]
+    depends_on: { migrate: { condition: service_completed_successfully }, redis: { condition: service_healthy } }
+    mem_limit: 512m
+
+  worker:
+    <<: *app
+    image: paysync-worker:${VERSION:-latest}
+    build: { context: ., target: worker }
+    environment: { <<: *shared, WORKER_PORT: 4101, RETRY_BASE_MS: }
+    # "edge" gives it a way out to merchant servers; it publishes no port.
+    networks: [edge, data]
+    depends_on: { migrate: { condition: service_completed_successfully }, redis: { condition: service_healthy } }
+    mem_limit: 512m
+
+  # The only container that may change the schema. It also sets up the restricted users the others use.
+  migrate:
+    <<: *app
+    restart: "no"
+    image: paysync-migrate:${VERSION:-latest}
+    build: { context: ., target: migrate }
+    environment:
+      MIGRATE_DATABASE_URL: ${MIGRATE_DATABASE_URL:?set MIGRATE_DATABASE_URL}
+      DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL}
+      BACKUP_DATABASE_URL: ${BACKUP_DATABASE_URL:?set BACKUP_DATABASE_URL}
+    networks: [data]
+    depends_on: { postgres: { condition: service_healthy } }
+
+  backup:
+    <<: *app
+    image: paysync-backup:${VERSION:-latest}
+    build: { context: ., target: backup }
+    environment:
+      BACKUP_DATABASE_URL: ${BACKUP_DATABASE_URL:?set BACKUP_DATABASE_URL}
+      BACKUP_AGE_RECIPIENT: ${BACKUP_AGE_RECIPIENT:?set BACKUP_AGE_RECIPIENT}
+      BACKUP_INTERVAL_HOURS: ${BACKUP_INTERVAL_HOURS:-24}
+      BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-14}
+    volumes: ["backups:/backups"]
+    networks: [data]
+    depends_on: { migrate: { condition: service_completed_successfully } }
+    mem_limit: 256m
+
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+    environment: { POSTGRES_USER: paysync, POSTGRES_DB: paysync, POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}" }
+    volumes: ["pgdata:/var/lib/postgresql/data"]
+    networks: [data]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U paysync"], interval: 5s, retries: 20 }
+    logging: *logging
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    # BullMQ requires noeviction. The password is read from the environment, not the process list.
+    command: ["sh", "-c", "printf 'requirepass %s\\nappendonly yes\\nmaxmemory-policy noeviction\\n' \"$$REDIS_PASSWORD\" | exec redis-server -"]
+    security_opt: ["no-new-privileges:true"]
+    environment: { REDIS_PASSWORD: "${REDIS_PASSWORD:?set REDIS_PASSWORD}" }
+    volumes: ["redisdata:/data"]
+    networks: [data]
+    healthcheck: { test: ["CMD-SHELL", "REDISCLI_AUTH=$$REDIS_PASSWORD redis-cli ping | grep -q PONG"], interval: 5s, retries: 20 }
+    logging: *logging
+
+networks:
+  edge:
+  # No route to the internet, and no published port.
+  data: { internal: true }
+volumes:
+  caddy:
+  pgdata:
+  redisdata:
+  backups:

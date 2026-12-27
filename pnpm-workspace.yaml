@@ -1,0 +1,15 @@
+packages:
+  - "apps/*"
+  - "packages/*"
+allowBuilds:
+  "@prisma/engines": true
+  prisma: true
+  esbuild: true
+  "@node-rs/argon2": true
+  msgpackr-extract: true
+  sharp: true
+
+# Patched versions of packages that only the Prisma CLI pulls in.
+overrides:
+  "effect@<3.22.1": ^3.22.1
+  "mysql2@<3.25.0": ^3.25.0

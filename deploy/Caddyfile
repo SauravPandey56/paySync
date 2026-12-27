@@ -1,0 +1,42 @@
+# TLS certificates are obtained and renewed automatically.
+{
+	servers {
+		# Behind Cloudflare, list its address ranges here and set TRUST_PROXY_HOPS=2.
+		trusted_proxies static {$TRUSTED_PROXIES:127.0.0.1/32}
+	}
+}
+
+{$APP_DOMAIN} {
+	encode zstd gzip
+	handle /api/* {
+		reverse_proxy api:4100
+	}
+	handle {
+		reverse_proxy web:3100
+	}
+}
+
+# Gateways reach this host. It offers webhook addresses, a health check and nothing else.
+{$HOOKS_DOMAIN} {
+	@webhooks {
+		method POST
+		path /ingest/* /billing-webhooks/*
+	}
+	handle @webhooks {
+		request_body {
+			max_size 1MB
+		}
+		reverse_proxy api:4100
+	}
+	# For an uptime monitor. It answers with states only, no details.
+	@health {
+		method GET
+		path /readyz
+	}
+	handle @health {
+		reverse_proxy api:4100
+	}
+	handle {
+		respond 404
+	}
+}
