@@ -16,7 +16,8 @@ function Way({ offered, channel }: { offered: Channel[]; channel: Channel }) {
 export function Gateways() {
   return (
     <div className="on-deep overflow-x-clip bg-deep text-on-deep"><Section id="gateways" title="Seven gateways, one event format" intro="Each integration follows the provider's published documentation and is tested with sample data, not yet with a provider's sandbox account. PhonePe does not sign the body of its webhooks, so PaySync tells you that when you connect it.">
-      <div>
+      {/* Positioned, so the words for screen readers stay inside it and cannot widen the page. */}
+      <div className="relative">
         <table className="w-full table-fixed text-center">
           <caption className="sr-only">How the records of each gateway reach PaySync</caption>
           <colgroup />{RECORDS.map(([key]) => <colgroup key={key} span={CHANNELS.length} className="w-6 even:bg-on-deep/5 sm:w-12 lg:w-20" />)}<colgroup className="max-md:hidden lg:w-60" />

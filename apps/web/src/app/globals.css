@@ -254,8 +254,10 @@
 @keyframes settle { from { background-color: var(--signal-soft); } }
 @keyframes appear { from { opacity: 0; transform: translateY(4px); } }
 
+/* No duration at all for transitions: any other value, however short, gives every property of every element one, so after a
+   resize the page keeps its old widths for a frame. */
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0s !important; scroll-behavior: auto !important; }
 }
 
 /* Windows high contrast drops our backgrounds, so buttons get an edge and the chosen item the system's own highlight. */
