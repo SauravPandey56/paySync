@@ -14,8 +14,9 @@ const TONES = {
   danger: "bg-bad text-sheet hover:bg-bad/90",
 } as const;
 export type Tone = keyof typeof TONES;
+/** A button at work keeps its full colours, so its text stays readable. Only one that cannot be used fades. */
 export const buttonClass = (tone: Tone = "primary", small = false) =>
-  `press inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-control font-medium disabled:opacity-55 ${small ? "h-8 px-3 text-caption" : "h-10 px-4 text-sm"} ${TONES[tone]}`;
+  `press inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-control font-medium disabled:not-aria-busy:opacity-55 ${small ? "h-8 px-3 text-caption" : "h-10 px-4 text-sm"} ${TONES[tone]}`;
 
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> { tone?: Tone; small?: boolean; busy?: boolean }
 export function Button({ tone, small, busy = false, type = "button", className = "", children, disabled, ...rest }: ButtonProps) {

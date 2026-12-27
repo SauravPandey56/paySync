@@ -52,5 +52,13 @@ export function project(point: Vec): [number, number] {
 
 /** Where labels sit: just above a node, or just below one in front. */
 export const LABEL_ANCHORS: readonly Vec[] = [...NODES.map(([x, , z]): Vec => [x, 0.62, z - 0.3]), [MERCHANT[0], 0, MERCHANT[2] + 0.75], [REVIEW[0], 0, REVIEW[2] + 0.7]];
-/** Container units, so a label can be placed by the server and nudged by the scene without layout work. */
-export const placeLabel = (index: number, x: number, y: number) => `translate(-50%, ${index < NODES.length ? "-100%" : "0"}) translate(${x}cqw, ${y}cqh)`;
+/** Percent of the stage, where the resting camera sees each label. The browser lays these out together with the stage. */
+export const LABELS_AT = LABEL_ANCHORS.map(project);
+/**
+ * Only how far the moving camera shifts a label from there, so the scene causes no layout work. Not the whole distance:
+ * container units can lag a frame behind a resize, which threw the last label over the edge of the page.
+ */
+export const nudgeLabel = (index: number, [x, y]: readonly [number, number] = LABELS_AT[index]!) => {
+  const [restX, restY] = LABELS_AT[index]!;
+  return `translate(-50%, ${index < NODES.length ? "-100%" : "0"}) translate(${(x - restX).toFixed(2)}cqw, ${(y - restY).toFixed(2)}cqh)`;
+};

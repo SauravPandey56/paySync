@@ -5,6 +5,7 @@ export interface Contrast { text: string; ratio: number; needed: number; colour:
 /**
  * Real contrast, for text on gradients that axe cannot judge. It photographs the page with the text made invisible,
  * then compares each text colour with the worst pixel that is really behind it. Looking at one part measures what is on screen.
+ * The text has to vanish at once: where a colour has a transition, text still fading out would be photographed as its own background.
  */
 export async function contrasts(page: Page, root = "body"): Promise<Contrast[]> {
   const fullPage = root === "body";
@@ -39,7 +40,7 @@ export async function contrasts(page: Page, root = "body"): Promise<Contrast[]> 
     return found;
   }, [root, fullPage] as const);
 
-  const hide = await page.addStyleTag({ content: "*, *::before, *::after { color: transparent !important; text-shadow: none !important; } *::placeholder { color: transparent !important; } svg text, svg tspan { fill: transparent !important; }" });
+  const hide = await page.addStyleTag({ content: "*, *::before, *::after { transition: none !important; color: transparent !important; text-shadow: none !important; } *::placeholder { color: transparent !important; } svg text, svg tspan { fill: transparent !important; }" });
   const picture = (await page.screenshot({ fullPage })).toString("base64");
   await hide.evaluate((element) => (element as Element).remove());
 

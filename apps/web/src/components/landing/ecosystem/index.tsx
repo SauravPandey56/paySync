@@ -6,13 +6,13 @@ import { GATEWAYS, say } from "../gateways";
 import { useHold } from "../hold";
 import { iconButton } from "../section";
 import { Fallback } from "./fallback";
-import { LABEL_ANCHORS, placeLabel, project } from "./geometry";
+import { LABELS_AT, nudgeLabel } from "./geometry";
 import type { EcosystemScene } from "./scene";
 import { amountOf, FIRST, next, STAGE_MS, type Story } from "./story";
 
 type Action = { type: "advance"; chosen: number | null } | { type: "start"; gateway: number };
 const reduce = (story: Story, action: Action): Story => (action.type === "advance" ? next(story, action.chosen) : { gateway: action.gateway, stage: 0, flagged: false });
-const at = LABEL_ANCHORS.map((anchor, index) => ({ "--at": placeLabel(index, ...project(anchor)) }) as React.CSSProperties);
+const at = LABELS_AT.map(([x, y], index) => ({ left: `${x}%`, top: `${y}%`, "--at": nudgeLabel(index) }) as React.CSSProperties);
 const FADE_MS = 700;
 /** High contrast mode would paint every part of the scene black, so there it stays a picture with its own colours. */
 const ground = "forced-color-adjust-none forced-colors:bg-deep";
@@ -116,14 +116,14 @@ export function Ecosystem() {
           <div ref={host} className={`absolute inset-0 ${ground} mask-x-from-94% transition-opacity duration-700 ${view === "flat" ? "opacity-0" : ""}`} />
           <ul aria-label="Gateways" className="absolute inset-x-0 bottom-full z-10 flex flex-wrap justify-center gap-x-1 md:static md:block">
             {GATEWAYS.map(({ name }, index) => (
-              <li key={name} ref={(element) => { labels.current[index] = element; }} style={at[index]} className="md:absolute md:left-0 md:top-0 md:transform-(--at)">
+              <li key={name} ref={(element) => { labels.current[index] = element; }} style={at[index]} className="md:absolute md:transform-(--at)">
                 <button type="button" aria-expanded={chosen === index} aria-controls="gateway-details" onClick={() => choose(index)}
                   onPointerEnter={(event) => { if (event.pointerType === "mouse") setPointed(index); }} onPointerLeave={() => setPointed(null)} onFocus={() => setPointed(index)} onBlur={() => setPointed(null)}
                   className="grid h-11 place-items-center rounded-control focus-visible:bg-deep-3 focus-visible:shadow-[0_0_0_5px_var(--deep-3)]"><span className={`chip text-caption font-medium lg:max-xl:px-1.5 ${index === active && chosen !== index ? "border-signal text-signal" : ""}`}>{name}</span></button>
               </li>
             ))}
           </ul>
-          <span aria-hidden ref={(element) => { labels.current[8] = element; }} style={at[8]} className="pointer-events-none absolute left-0 top-0 hidden whitespace-nowrap text-caption text-on-deep-2 transform-(--at) md:block lg:max-xl:-ml-6">Needs review</span>
+          <span aria-hidden ref={(element) => { labels.current[8] = element; }} style={at[8]} className="pointer-events-none absolute hidden whitespace-nowrap text-caption text-on-deep-2 transform-(--at) md:block lg:max-xl:-ml-6">Needs review</span>
         </div>
 
         <div className="relative z-10 mr-(--bleed,0px) border-t border-rule-deep pt-4">

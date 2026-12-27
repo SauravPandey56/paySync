@@ -3,7 +3,7 @@ import {
   MeshStandardMaterial, PCFShadowMap, PerspectiveCamera, PMREMGenerator, PointLight, Scene, SRGBColorSpace, TubeGeometry, Vector3, WebGLRenderer, type BufferGeometry, type Material,
 } from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
-import { ASPECT, CAMERA, FOV, INBOUND, LABEL_ANCHORS, LEDGER, MERCHANT, NODES, ORBIT, placeLabel, REVIEW, SPINE, TARGET, TO_MERCHANT, TO_REVIEW, type Curve, type Vec } from "./geometry";
+import { ASPECT, CAMERA, FOV, INBOUND, LABEL_ANCHORS, LEDGER, MERCHANT, NODES, ORBIT, nudgeLabel, REVIEW, SPINE, TARGET, TO_MERCHANT, TO_REVIEW, type Curve, type Vec } from "./geometry";
 import { STAGE_MS, type Story } from "./story";
 
 export interface EcosystemScene { show(story: Story, active: number): void; setMoving(moving: boolean): void; dispose(): void }
@@ -377,7 +377,7 @@ export function createScene(host: HTMLElement, { labels, detailed, still, onRead
     labels.forEach((label, index) => {
       if (!label) return;
       position.copy(vector(LABEL_ANCHORS[index]!)).project(camera);
-      label.style.setProperty("--at", placeLabel(index, Number((50 + position.x * 50).toFixed(2)), Number((50 - position.y * 50).toFixed(2))));
+      label.style.setProperty("--at", nudgeLabel(index, [50 + position.x * 50, 50 - position.y * 50]));
     });
     if (!ready) { ready = true; onReady(); }
   }
